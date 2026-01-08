@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guardias Pro</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3b82f6">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2370/2370264.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .day-cell { aspect-ratio: 1 / 1; transition: all 0.2s; }
+        
+        /* Colores con !important para asegurar que salgan en la impresión */
+        .galip { background-color: #22c55e !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .gonzalez { background-color: #0ea5e9 !important; color: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .kunaszek { background-color: #facc15 !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+        /* Estilos específicos para Impresión */
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white !important; padding: 0 !important; }
+            .max-w-4xl { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+            .bg-slate-100 { background-color: white !important; }
+            .shadow-sm, .shadow { box-shadow: none !important; }
+            .rounded-2xl { border-radius: 0 !important; }
+            .border { border: 1px solid #e2e8f0 !important; }
+            #calendarGrid { gap: 0 !important; border: 1px solid #cbd5e1 !important; }
+            .day-cell { border: 1px solid #cbd5e1 !important; height: auto !important; }
+            #notesSection { display: block !important; margin-top: 20px !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans text-slate-900">
+
+    <div class="max-w-4xl mx-auto p-4 pb-20">
+        
+        <header class="flex justify-between items-center mb-6 no-print">
+            <h1 class="text-xl font-black text-slate-800 tracking-tighter uppercase">Calendario Guardias</h1>
+            <div class="flex gap-2">
+                <button onclick="exportarGuardias()" class="bg-blue-600 text-white p-2 rounded-lg text-xs font-bold shadow transition-all active:scale-95">📥</button>
+                <label class="bg-orange-500 text-white p-2 rounded-lg text-xs font-bold shadow cursor-pointer transition-all active:scale-95">
+                    📤 <input type="file" id="importFile" class="hidden" accept="*/*">
+                </label>
+            </div>
+        </header>
+
+        <div class="bg-white rounded-2xl shadow-sm p-4 mb-4 flex justify-between items-center border border-slate-200">
+            <button onclick="changeMonth(-1)" class="p-2 hover:bg-slate-100 rounded-full transition no-print">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h2 id="currentMonthDisplay" class="text-lg font-bold capitalize">Mes Año</h2>
+            <button onclick="changeMonth(1)" class="p-2 hover:bg-slate-100 rounded-full transition no-print">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-center text-[10px] font-bold text-slate-500 uppercase py-2">
+                <div>Dom</div><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-px bg-slate-200">
+                </div>
+        </div>
+
+        <div id="notesSection" class="mt-6 bg-white p-4 rounded-2xl border border-slate-200 hidden">
+            <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Notas Adicionales:</h3>
+            <p id="notesContent" class="text-sm text-slate-700 italic whitespace-pre-wrap font-medium"></p>
+        </div>
+
+        <div class="mt-8 flex flex-wrap justify-center gap-3 no-print">
+            <button onclick="handleAddNote()" class="bg-slate-700 text-white px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-md">
+                📝 Nota
+            </button>
+            <button onclick="window.print()" class="bg-white border border-slate-300 px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-sm">
+                🖨️ Imprimir
+            </button>
+            <button onclick="confirmClear()" class="text-red-400 text-xs hover:underline mt-4 w-full text-center">
+                Limpiar todo el calendario
+            </button>
+        </div>
+    </div>
+
+    <div id="selectionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl scale-95 transition-transform">
+            <h3 id="modalDateTitle" class="text-lg font-bold mb-4 text-center">Fecha</h3>
+            <div class="grid gap-3">
+                <button onclick="handleAssignment('galip')" class="p-4 rounded-2xl bg-green-500 text-white font-bold hover:brightness-110 transition">GALIP</button>
+                <button onclick="handleAssignment('gonzalez')" class="p-4 rounded-2xl bg-sky-500 text-white font-bold hover:brightness-110 transition">GONZALEZ</button>
+                <button onclick="handleAssignment('kunaszek')" class="p-4 rounded-2xl bg-yellow-400 text-slate-900 font-bold hover:brightness-110 transition">KUNASZEK</button>
+                <button onclick="handleAssignment('clear')" class="p-3 rounded-2xl border-2 border-dashed border-slate-200 text-slate-400 font-bold mt-2">BORRAR</button>
+                <button onclick="closeModal()" class="text-slate-400 text-sm mt-2">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentDate = new Date();
+        let assignments = JSON.parse(localStorage.getItem('guardias_v2')) || {};
+        let savedNote = localStorage.getItem('guardias_note_v2') || '';
+        let selectedDateKey = null;
+
+        const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const display = document.getElementById('currentMonthDisplay');
+            grid.innerHTML = '';
+
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            display.textContent = `${MONTHS[month]} ${year}`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div class="bg-slate-50 day-cell"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const key = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                const assigned = assignments[key] || '';
+                const isToday = new Date().toISOString().slice(0,10) === key ? 'ring-2 ring-blue-500 ring-inset no-print' : '';
+                
+                grid.innerHTML += `
+                    <div onclick="openModal('${key}', ${day})" class="bg-white day-cell p-1 flex flex-col justify-between cursor-pointer border-r border-b border-slate-100 hover:bg-slate-50 ${assigned} ${isToday}">
+                        <span class="text-[10px] font-bold">${day}</span>
+                        <span class="text-[9px] font-black text-center truncate uppercase">${assigned}</span>
+                    </div>
+                `;
+            }
+            save();
+        }
+
+        function openModal(key, day) {
+            selectedDateKey = key;
+            const [y, m, d] = key.split('-');
+            document.getElementById('modalDateTitle').textContent = `${d} de ${MONTHS[m-1]}`;
+            document.getElementById('selectionModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('selectionModal').classList.add('hidden');
+        }
+
+        function handleAssignment(val) {
+            if (val === 'clear') delete assignments[selectedDateKey];
+            else assignments[selectedDateKey] = val;
+            renderCalendar();
+            closeModal();
+        }
+
+        function changeMonth(diff) {
+            currentDate.setMonth(currentDate.getMonth() + diff);
+            renderCalendar();
+        }
+
+        function handleAddNote() {
+            const n = prompt("Nota del mes:", savedNote);
+            if (n !== null) {
+                savedNote = n;
+                localStorage.setItem('guardias_note_v2', n);
+                renderNote();
+            }
+        }
+
+        function renderNote() {
+            const sec = document.getElementById('notesSection');
+            if (savedNote) {
+                document.getElementById('notesContent').textContent = savedNote;
+                sec.classList.remove('hidden');
+            } else {
+                sec.classList.add('hidden');
+            }
+        }
+
+        function confirmClear() {
+            if (confirm('¿Borrar todas las guardias?')) {
+                assignments = {};
+                renderCalendar();
+            }
+        }
+
+        function save() { localStorage.setItem('guardias_v2', JSON.stringify(assignments)); }
+
+        function exportarGuardias() {
+            const data = { assignments, savedNote };
+            const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_guardias.json`;
+            a.click();
+        }
+
+        document.getElementById('importFile').onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const data = JSON.parse(ev.target.result);
+                assignments = data.assignments || {};
+                savedNote = data.savedNote || '';
+                localStorage.setItem('guardias_note_v2', savedNote);
+                renderCalendar(); renderNote();
+                alert('¡Datos importados!');
+            };
+            reader.readAsText(e.target.files[0], 'UTF-8');
+        };
+
+        if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+
+        renderCalendar();
+        renderNote();
+    </script>
+</body>
+</html>
